@@ -132,10 +132,10 @@ end
 
 # `:zipup` with an SVD truncation request is followed by one `truncate` sweep so
 # that the result reaches canonical rank (Tensor4all.jl#112).
-function _needs_zipup_recompression(method, factorize_alg, threshold_value, maxdim_value, svd_policy)
+function _needs_zipup_recompression(method, factorize_alg, threshold_value, maxdim_value)
     method === :zipup || return false
     factorize_alg === :svd || return false
-    return threshold_value != 0.0 || maxdim_value != 0 || svd_policy !== nothing
+    return threshold_value != 0.0 || maxdim_value != 0
 end
 
 """
@@ -150,9 +150,10 @@ Truncation and factorization keywords match [`contract`](@ref).
 
 A single zip-up sweep only sees the environment on one side of each bond, so its
 in-sweep truncation does not reach canonical rank. With `method=:zipup`,
-`factorize_alg=:svd` and a truncation request (`threshold`, `maxdim` or
-`svd_policy`), the result is therefore followed by one [`truncate`](@ref) sweep
-with the same settings, so the linkdims equal those of
+`factorize_alg=:svd` and a truncation request (`threshold > 0` or `maxdim > 0`),
+the result is therefore followed by one [`truncate`](@ref) sweep with the same
+settings (including `svd_policy`, which only selects how `threshold` is
+interpreted and is not a truncation request by itself), so the linkdims equal those of
 `truncate(partial_contract(a, b, spec); threshold, maxdim)`.
 """
 function partial_contract(
@@ -254,7 +255,7 @@ function partial_contract(
         _check_backend_status(status, "partially contracting TensorTrains")
         result_handle = out[]
         result = _treetn_from_handle(result_handle)
-        if _needs_zipup_recompression(method, factorize_alg, threshold_value, maxdim_value, svd_policy)
+        if _needs_zipup_recompression(method, factorize_alg, threshold_value, maxdim_value)
             # A single zip-up sweep never sees the environment on the other side of
             # a bond, so its truncation can leave bonds above canonical rank (#112).
             result = truncate(result; threshold=threshold_value, maxdim=maxdim_value, svd_policy)

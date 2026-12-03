@@ -80,6 +80,20 @@ end
         pc_post = TN_PC.truncate(TN_PC.partial_contract(tt_f, tt_g, spec); threshold, maxdim)
         @test TN_PC.linkdims(pc) == canonical
         @test TN_PC.linkdims(pc) == TN_PC.linkdims(pc_post)
+
+        # maxdim-only request also gets the recompression sweep.
+        raw_maxdim = TN_PC.elementwise_product(tt_f, tt_g; maxdim)
+        post_maxdim = TN_PC.truncate(unconstrained; maxdim)
+        @test TN_PC.linkdims(raw_maxdim) == TN_PC.linkdims(post_maxdim)
+
+        # `svd_policy` alone is not a truncation request: no throw, no extra sweep,
+        # same result as without the keyword (pre-#112 behaviour).
+        policy = TN_PC.SvdTruncationPolicy()
+        plain = TN_PC.partial_contract(tt_f, tt_g, spec)
+        with_policy = TN_PC.partial_contract(tt_f, tt_g, spec; svd_policy=policy)
+        @test TN_PC.linkdims(with_policy) == TN_PC.linkdims(plain)
+        @test Array(TN_PC.to_dense(with_policy), sites_f...) ≈ Array(TN_PC.to_dense(plain), sites_f...) rtol = 1e-12
+        @test TN_PC.linkdims(plain) == TN_PC.linkdims(unconstrained)
     end
 
     @testset "validation" begin
